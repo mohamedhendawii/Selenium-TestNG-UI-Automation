@@ -5,3 +5,4 @@ target/
 allure-results/
 allure-report/
 *.log
+/TC6 File Uplode.png
