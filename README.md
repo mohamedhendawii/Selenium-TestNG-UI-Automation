@@ -4,9 +4,16 @@ This Java project uses Selenium WebDriver and TestNG to exercise 26 shopping and
 
 ## Latest full run
 
-**26 of 26 tests passed** in 7 minutes 38 seconds on 21 December 2026. This run used TestNG in IntelliJ IDEA on macOS with Java 25 and Chrome 159.
+**26 of 26 tests passed** on 21 December 2026 using TestNG on macOS with Java 25 and Chrome 159. IntelliJ IDEA reported 7m 38s for the run. Allure recorded 7m 28s from the first test start to the last test finish.
+
+![Allure overview showing 26 tests and a 100% pass rate](docs/allure-overview.png)
+
+<details>
+<summary>IntelliJ IDEA test runner</summary>
 
 ![IntelliJ IDEA showing all 26 tests passing in 7 minutes 38 seconds](docs/testng-26-passed.png)
+
+</details>
 
 <details>
 <summary>Previous Maven run and cart timeouts</summary>
