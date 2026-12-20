@@ -49,11 +49,11 @@ public class HomePage extends BasePage {
 
 
     //TC18
-     By womenCategory = By.xpath("//a[contains(@href,'#Women')]");
-     By womenDress = By.xpath("//a[contains(@href,'/category_products/1')]");
-     By menCategory = By.xpath("//a[contains(@href,'#Men')]");
-     By menTshirts = By.xpath("//a[contains(@href,'/category_products/3')]");
-     By categoryTitle = By.xpath("//h2[@class='title text-center']");
+     By womenCategory = By.cssSelector("a[href='#Women']");
+     By womenDress = By.cssSelector("#Women a[href='/category_products/1']");
+     By menCategory = By.cssSelector("a[href='#Men']");
+     By menTshirts = By.cssSelector("#Men a[href='/category_products/3']");
+     By categoryTitle = By.cssSelector("h2.title.text-center");
 
      //TC25
      By scrollUpArrow = By.id("scrollUp");
@@ -208,40 +208,70 @@ public class HomePage extends BasePage {
         return categories.isDisplayed();
     }
 
-    public void clickWomenCategory() {
+    private boolean visibleCategoryLink(By link) {
+        return driver.findElements(link).stream().anyMatch(WebElement::isDisplayed);
+    }
+
+    private void clickCategoryLink(By link) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(12));
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .ignoring(org.openqa.selenium.ElementClickInterceptedException.class)
+            .withMessage("Category link hidden or obstructed: " + link)
+            .until(d -> {
+                for (WebElement element : d.findElements(link)) {
+                    if (!element.isDisplayed() || !element.isEnabled()) continue;
+                    ((JavascriptExecutor) d).executeScript(
+                        "arguments[0].scrollIntoView({block:'center',behavior:'instant'});",
+                        element);
+                    element.click();
+                    return true;
+                }
+                return false;
+            });
+    }
+
+    private void expandCategory(By toggle, By child) {
+        if (visibleCategoryLink(child)) return;
+        clickCategoryLink(toggle);
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        wait.until(ExpectedConditions.elementToBeClickable(womenCategory));
-        driver.findElement(womenCategory).click();
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage(() -> "After clicking " + toggle + ", expected " + child
+                + " to be visible. Matching links: " + driver.findElements(child).size()
+                + ", URL: " + driver.getCurrentUrl())
+            .until(d -> visibleCategoryLink(child));
+    }
+
+    public void clickWomenCategory() {
+        expandCategory(womenCategory, womenDress);
     }
 
     public void clickWomenDressSubCategory() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        wait.until(ExpectedConditions.visibilityOfElementLocated(womenDress));
-        wait.until(ExpectedConditions.elementToBeClickable(womenDress));
-        driver.findElement(womenDress).click();
+        clickCategoryLink(womenDress);
     }
 
     public void clickMenCategory() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        wait.until(ExpectedConditions.elementToBeClickable(menCategory));
-        driver.findElement(menCategory).click();
+        expandCategory(menCategory, menTshirts);
     }
 
     public void clickMenTshirtsSubCategory() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        wait.until(ExpectedConditions.visibilityOfElementLocated(menTshirts));
-        wait.until(ExpectedConditions.elementToBeClickable(menTshirts));
-        driver.findElement(menTshirts).click();
+        clickCategoryLink(menTshirts);
     }
 
-    public String getCategoryTitle() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+    private java.util.List<String> visibleCategoryTitles() {
+        return driver.findElements(categoryTitle).stream()
+                .filter(WebElement::isDisplayed)
+                .map(e -> e.getText().replace('\u00a0', ' ').strip().replaceAll("\\s+", " "))
+                .toList();
+    }
 
-        wait.until(ExpectedConditions.refreshed(
-                ExpectedConditions.visibilityOfElementLocated(categoryTitle)
-        ));
-
-        return driver.findElement(categoryTitle).getText();
+    public void waitForCategory(String path, String heading) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(12));
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage(() -> "Expected " + heading + " at " + path
+                    + " | actual URL: " + driver.getCurrentUrl()
+                    + " | visible headings: " + visibleCategoryTitles())
+            .until(d -> java.net.URI.create(d.getCurrentUrl()).getPath().equals(path)
+                    && visibleCategoryTitles().stream().anyMatch(heading::equalsIgnoreCase));
     }
 
     //TC22
@@ -271,11 +301,22 @@ public class HomePage extends BasePage {
 
     //TC25
     public void clickScrollUpArrow() {
-        driver.findElement(scrollUpArrow).click();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(ExpectedConditions.elementToBeClickable(scrollUpArrow)).click();
+        wait.withMessage("Arrow click did not return the page to the top")
+            .until(d -> ((Number) ((JavascriptExecutor) d)
+                .executeScript("return window.scrollY")).doubleValue() <= 5);
     }
 
     public boolean isTopTextVisible() {
-        return driver.findElement(topText).isDisplayed();
+        return new WebDriverWait(driver, Duration.ofSeconds(15))
+            .ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage("No matching practice website heading visible in the viewport")
+            .until(d -> d.findElements(topText).stream().anyMatch(element ->
+                element.isDisplayed() && Boolean.TRUE.equals(((JavascriptExecutor) d)
+                    .executeScript("const r = arguments[0].getBoundingClientRect();" +
+                        "return r.bottom > 0 && r.top < innerHeight && " +
+                        "r.right > 0 && r.left < innerWidth;", element))));
     }
 
     public boolean isSubscriptionVisible() {

@@ -28,7 +28,16 @@ public class BaseTest {
         options.addArguments("--disable-features=VizDisplayCompositor");
         options.addArguments("--start-maximized");
 
-        driver = new ChromeDriver(options);
+        ChromeDriver chrome = new ChromeDriver(options);
+        driver = chrome;
+        // One fresh session per test. Filter third-party ads before the first navigation.
+        var adUrls = java.util.List.of(
+                "*://*.googlesyndication.com/*",
+                "*://*.doubleclick.net/*",
+                "*://*.googletagservices.com/*",
+                "*://*.googleadservices.com/*");
+        chrome.executeCdpCommand("Network.enable", java.util.Map.of());
+        chrome.executeCdpCommand("Network.setBlockedURLs", java.util.Map.of("urls", adUrls));
         wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         driver.get("https://automationexercise.com/");
         if (driver.getCurrentUrl().contains("google_vignette")) {

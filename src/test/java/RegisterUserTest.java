@@ -21,12 +21,14 @@ public class RegisterUserTest extends BaseTest {
         // Click Signup/Login
         homePage.clickSignupLogin();
 
+        awaitVisible("input[name='name']");
         // Enter name & email
         signupLoginPage.enterName("Hendawy");
         signupLoginPage.enterEmail(generatedEmail);
         signupLoginPage.clickSignup();
 
         // Fill account info
+        awaitRegistrationForm();
         accountInfoPage.fillAccountInfo();
         accountInfoPage.clickCreateAccount();
 
@@ -172,6 +174,20 @@ public class RegisterUserTest extends BaseTest {
 
         // Go back home
         contactUsPage.clickHome();
+        var homeWait = new org.openqa.selenium.support.ui.WebDriverWait(
+                driver, java.time.Duration.ofSeconds(15));
+        homeWait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+                .withMessage(() -> "TC06: Home navigation incomplete. URL="
+                        + driver.getCurrentUrl() + " | title=" + driver.getTitle())
+                .until(d -> {
+                    var url = java.net.URI.create(d.getCurrentUrl());
+                    return ("automationexercise.com".equalsIgnoreCase(url.getHost())
+                            || "www.automationexercise.com".equalsIgnoreCase(url.getHost()))
+                            && "/".equals(url.getPath())
+                            && !"google_vignette".equals(url.getFragment())
+                            && homePage.isHomePageVisible()
+                            && homePage.verifyHomePageVisible();
+                });
         Assert.assertTrue(homePage.isHomePageVisible());
     }
 //TC7
@@ -280,6 +296,17 @@ public class RegisterUserTest extends BaseTest {
         // Verify success message
         Assert.assertTrue(homePage.isSubscriptionSuccessMessageVisible());
     }
+    private void awaitCartConfirmation() {
+        // Wait for the add-to-cart response and the modal transition before navigating.
+        var modal = org.openqa.selenium.By.cssSelector("#cartModal a[href$='/view_cart']");
+        var wait = new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(15));
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage(() -> "Missing cart confirmation at " + driver.getCurrentUrl())
+            .until(d -> d.findElements(modal).stream().anyMatch(e -> e.isDisplayed() && e.isEnabled())
+                && Boolean.TRUE.equals(((org.openqa.selenium.JavascriptExecutor) d)
+                    .executeScript("return !window.jQuery || window.jQuery.active === 0;")));
+    }
+
      //TC12
      @Test(priority = 12)
      public void addProductsInCart() {
@@ -291,11 +318,17 @@ public class RegisterUserTest extends BaseTest {
 
          homePage.clickProducts();
 
+         awaitProductsPage();
          productsPage.hoverAndAddFirstProduct();
+         awaitCartConfirmation();
          productsPage.clickContinueShopping();
+         wait.until(org.openqa.selenium.support.ui.ExpectedConditions
+                 .invisibilityOfElementLocated(org.openqa.selenium.By.id("cartModal")));
 
          productsPage.hoverAndAddSecondProduct();
+         awaitCartConfirmation();
          productsPage.clickViewCart();
+         waitForCartBeforeCheckout();
 
          // Verify two products added
          Assert.assertEquals(cartPage.getNumberOfProducts(), 2);
@@ -331,6 +364,10 @@ public class RegisterUserTest extends BaseTest {
     }
     @Test(priority = 14)
     public void verifyPlaceOrderRegisterWhileCheckout() {
+        registerDuringCheckout();
+    }
+
+    private void registerDuringCheckout() {
 
         HomePage homePage = new HomePage(driver);
         ProductDetailsPage productDetailsPage = new ProductDetailsPage(driver);
@@ -359,6 +396,7 @@ public class RegisterUserTest extends BaseTest {
         signupLoginPage.clickSignup();
 
         AccountInformationPage accountPage = new AccountInformationPage(driver);
+        awaitRegistrationForm();
         accountPage.fillAccountInfo();
         accountPage.clickCreateAccount();
 
@@ -390,6 +428,10 @@ public class RegisterUserTest extends BaseTest {
     }
     @Test(priority = 15)
     public void verifyPlaceOrderRegisterBeforeCheckout() {
+        registerBeforeCheckout();
+    }
+
+    private void registerBeforeCheckout() {
 
         HomePage homePage = new HomePage(driver);
 
@@ -402,6 +444,7 @@ public class RegisterUserTest extends BaseTest {
         signupLoginPage.clickSignup();
 
         AccountInformationPage accountPage = new AccountInformationPage(driver);
+        awaitRegistrationForm();
         accountPage.fillAccountInfo();
         accountPage.clickCreateAccount();
 
@@ -418,9 +461,12 @@ public class RegisterUserTest extends BaseTest {
         ProductDetailsPage productDetailsPage = new ProductDetailsPage(driver);
         productDetailsPage.setQuantity("4");
         productDetailsPage.clickAddToCart();
+        awaitCartConfirmation();
         productDetailsPage.clickViewCart();
 
         CartPage cartPage = new CartPage(driver);
+        waitForCartBeforeCheckout();
+        Assert.assertEquals(cartPage.getProductQuantity(), "4", "Unexpected quantity before checkout");
         cartPage.clickProceedToCheckout();
 
         CheckoutPage checkoutPage = new CheckoutPage(driver);
@@ -442,8 +488,12 @@ public class RegisterUserTest extends BaseTest {
 
     @Test(priority = 16)
     public void verifyPlaceOrderLoginBeforeCheckout() {
+        loginBeforeCheckout();
+    }
 
-        generatedEmail = "user" + System.currentTimeMillis() + "@gmail.com";
+    private void loginBeforeCheckout() {
+
+        String testEmail = "qa-" + java.util.UUID.randomUUID() + "@example.com";
 
         HomePage homePage = new HomePage(driver);
         SignupLoginPage signupLoginPage = new SignupLoginPage(driver);
@@ -457,10 +507,11 @@ public class RegisterUserTest extends BaseTest {
 
         // Enter name & email
         signupLoginPage.enterName("Hendawy");
-        signupLoginPage.enterEmail(generatedEmail);
+        signupLoginPage.enterEmail(testEmail);
         signupLoginPage.clickSignup();
 
         // Fill account info
+        awaitRegistrationForm();
         accountInfoPage.fillAccountInfo();
         accountInfoPage.clickCreateAccount();
 
@@ -476,7 +527,7 @@ public class RegisterUserTest extends BaseTest {
         homePage.clickLogout();
 
         // Login Again
-        signupLoginPage.enterLoginEmail(generatedEmail);
+        signupLoginPage.enterLoginEmail(testEmail);
         signupLoginPage.enterLoginPassword("Test@123");
         signupLoginPage.clickLogin();
 
@@ -488,9 +539,13 @@ public class RegisterUserTest extends BaseTest {
         ProductDetailsPage productDetailsPage = new ProductDetailsPage(driver);
         productDetailsPage.setQuantity("1");
         productDetailsPage.clickAddToCart();
+        awaitCartConfirmation();
         productDetailsPage.clickViewCart();
 
         CartPage cartPage = new CartPage(driver);
+        waitForCartBeforeCheckout();
+        Assert.assertEquals(cartPage.getCartProductsCount(), 1, "Expected one cart item");
+        Assert.assertEquals(cartPage.getProductQuantity(), "1", "Unexpected cart quantity");
         cartPage.clickProceedToCheckout();
 
         CheckoutPage checkoutPage = new CheckoutPage(driver);
@@ -506,6 +561,20 @@ public class RegisterUserTest extends BaseTest {
 
         homePage.clickDeleteAccount();
     }
+
+    private void waitForCartBeforeCheckout() {
+        var rows = org.openqa.selenium.By.cssSelector("#cart_info_table tbody tr[id^='product-']");
+        var checkout = org.openqa.selenium.By.cssSelector(".check_out");
+        var wait = new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(15));
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage(() -> "Cart not ready. URL=" + driver.getCurrentUrl()
+                    + " | product rows=" + driver.findElements(rows).size()
+                    + " | checkout buttons=" + driver.findElements(checkout).size())
+            .until(d -> "/view_cart".equals(java.net.URI.create(d.getCurrentUrl()).getPath())
+                    && d.findElements(rows).stream().anyMatch(e -> e.isDisplayed())
+                    && d.findElements(checkout).stream().anyMatch(e -> e.isDisplayed() && e.isEnabled()));
+    }
+
     @Test(priority = 17)
     public void verifyRemoveProductsFromCart() {
 
@@ -530,6 +599,10 @@ public class RegisterUserTest extends BaseTest {
     }
     @Test(priority = 18)
     public void verifyViewCategoryProducts() {
+        verifyCategoryNavigation();
+    }
+
+    private void verifyCategoryNavigation() {
 
         HomePage homePage = new HomePage(driver);
 
@@ -546,7 +619,7 @@ public class RegisterUserTest extends BaseTest {
         homePage.clickWomenDressSubCategory();
 
         // Verify Women category page
-        Assert.assertTrue(homePage.getCategoryTitle().contains("DRESS"));
+        homePage.waitForCategory("/category_products/1", "Women - Dress Products");
 
         // Click Men category
         homePage.clickMenCategory();
@@ -555,7 +628,7 @@ public class RegisterUserTest extends BaseTest {
         homePage.clickMenTshirtsSubCategory();
 
         //  Verify Men category page
-        Assert.assertTrue(homePage.getCategoryTitle().contains("TSHIRTS"));
+        homePage.waitForCategory("/category_products/3", "Men - Tshirts Products");
     }
     @Test(priority = 19)
     public void verifyViewAndCartBrandProducts() {
@@ -580,11 +653,31 @@ public class RegisterUserTest extends BaseTest {
     }
     @Test(priority = 20)
     public void verifySearchProductsAndCartAfterLogin() {
+        checkCartAfterLogin();
+    }
+
+    private void checkCartAfterLogin() {
 
         HomePage homePage = new HomePage(driver);
         SignupLoginPage signupLoginPage = new SignupLoginPage(driver);
 
+        String email = "cart-" + java.util.UUID.randomUUID() + "@example.com";
+        homePage.clickSignupLogin();
+        signupLoginPage.enterName("CartTest");
+        signupLoginPage.enterEmail(email);
+        signupLoginPage.clickSignup();
+        AccountInformationPage account = new AccountInformationPage(driver);
+        awaitRegistrationForm();
+        account.fillAccountInfo();
+        account.clickCreateAccount();
+        Assert.assertTrue(account.isAccountCreatedVisible());
+        account.clickContinue();
+        Assert.assertTrue(homePage.isLoggedInVisible());
+        homePage.clickLogout();
+        awaitVisible("input[data-qa='login-email']");
+
         homePage.clickProducts();
+        awaitProductsPage();
 
         ProductsPage productsPage = new ProductsPage(driver);
         Assert.assertTrue(productsPage.isAllProductsVisible());
@@ -595,24 +688,74 @@ public class RegisterUserTest extends BaseTest {
         productsPage.addAllSearchedProductsToCart();
 
         homePage.clickCart();
+        waitForCartBeforeCheckout();
 
         CartPage cartPage = new CartPage(driver);
         Assert.assertTrue(cartPage.areProductsInCart());
 
+        var beforeLogin = cartItemIds();
+        Assert.assertFalse(beforeLogin.isEmpty(), "Expected search results in cart");
         homePage.clickSignupLogin();
-        signupLoginPage.login("yourEmail", "yourPassword");
+        signupLoginPage.enterLoginEmail(email);
+        signupLoginPage.enterLoginPassword("Test@123");
+        signupLoginPage.clickLogin();
+        Assert.assertTrue(homePage.isLoggedInVisible(), "TC20 login failed");
 
         homePage.clickCart();
+        waitForCartBeforeCheckout();
 
         Assert.assertTrue(cartPage.areProductsInCart());
+        Assert.assertEquals(cartItemIds(), beforeLogin, "Cart changed after login");
+        homePage.clickDeleteAccount();
+        Assert.assertTrue(homePage.isAccountDeletedVisible());
     }
+
+    private java.util.List<String> cartItemIds() {
+        return driver.findElements(org.openqa.selenium.By.cssSelector("#cart_info_table tr[id^='product-']"))
+                .stream().map(row -> row.getDomAttribute("id")).sorted().toList();
+    }
+
+    private void awaitVisible(String selector) {
+        var wait = new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(15));
+        wait.withMessage(() -> "Missing " + selector + " at " + driver.getCurrentUrl())
+            .until(org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated(
+                    org.openqa.selenium.By.cssSelector(selector)));
+    }
+
+    private void awaitRegistrationForm() {
+        var gender = org.openqa.selenium.By.id("id_gender1");
+        var error = org.openqa.selenium.By.cssSelector("form[action*='signup'] p[style*='red'], .signup-form .alert-danger");
+        var wait = new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(15));
+        wait.ignoring(org.openqa.selenium.StaleElementReferenceException.class)
+            .withMessage(() -> "Registration form unavailable: #id_gender1 | URL="
+                    + driver.getCurrentUrl() + " | title=" + driver.getTitle())
+            .until(d -> {
+                for (var message : d.findElements(error)) {
+                    if (message.isDisplayed() && !message.getText().isBlank()) {
+                        Assert.fail("Signup rejected: " + message.getText());
+                    }
+                }
+                return d.findElements(gender).stream().anyMatch(e -> e.isDisplayed() && e.isEnabled());
+            });
+    }
+
+    private void awaitProductsPage() {
+        awaitVisible("#search_product");
+        awaitVisible(".features_items h2.title");
+    }
+
     @Test(priority = 21)
     public void verifyAddReviewOnProduct() {
+        submitProductReview();
+    }
+
+    private void submitProductReview() {
 
         HomePage homePage = new HomePage(driver);
         ProductsPage productsPage = new ProductsPage(driver);
 
         homePage.clickProducts();
+        awaitProductsPage();
 
         Assert.assertTrue(productsPage.isAllProductsVisible());
 
@@ -647,6 +790,10 @@ public class RegisterUserTest extends BaseTest {
     // TC23
     @Test(priority = 23)
     public void verifyAddressDetailsInCheckoutPage() {
+        checkCheckoutAddresses();
+    }
+
+    private void checkCheckoutAddresses() {
 
         generatedEmail = "user" + System.currentTimeMillis() + "@gmail.com";
 
@@ -664,6 +811,7 @@ public class RegisterUserTest extends BaseTest {
         signupLoginPage.enterEmail(generatedEmail);
         signupLoginPage.clickSignup();
 
+        awaitRegistrationForm();
         accountInfoPage.fillAccountInfo();
         accountInfoPage.clickCreateAccount();
         accountInfoPage.clickContinue();
@@ -677,6 +825,7 @@ public class RegisterUserTest extends BaseTest {
         productDetailsPage.clickAddToCart();
         productDetailsPage.clickViewCart();
 
+        waitForCartBeforeCheckout();
         Assert.assertTrue(cartPage.isCartPageDisplayed());
 
         cartPage.clickProceedToCheckout();
@@ -693,8 +842,12 @@ public class RegisterUserTest extends BaseTest {
 
     @Test(priority = 24)
     public void downloadInvoiceAfterPurchaseOrder() {
+        purchaseAndDownloadInvoice();
+    }
 
-        generatedEmail = "user" + System.currentTimeMillis() + "@gmail.com";
+    private void purchaseAndDownloadInvoice() {
+
+        String testEmail = "qa-" + java.util.UUID.randomUUID() + "@example.com";
 
         HomePage homePage = new HomePage(driver);
         SignupLoginPage signupLoginPage = new SignupLoginPage(driver);
@@ -707,9 +860,10 @@ public class RegisterUserTest extends BaseTest {
         homePage.clickSignupLogin();
 
         signupLoginPage.enterName("Hendawy");
-        signupLoginPage.enterEmail(generatedEmail);
+        signupLoginPage.enterEmail(testEmail);
         signupLoginPage.clickSignup();
 
+        awaitRegistrationForm();
         accountInfoPage.fillAccountInfo();
         accountInfoPage.clickCreateAccount();
         accountInfoPage.clickContinue();
@@ -738,7 +892,11 @@ public class RegisterUserTest extends BaseTest {
         homePage.clickDeleteAccount();
     }
     @Test(priority = 25)
-    public void verifyScrollUpUsingArrowButton() throws InterruptedException {
+    public void verifyScrollUpUsingArrowButton() {
+        checkScrollArrow();
+    }
+
+    private void checkScrollArrow() {
 
         HomePage homePage = new HomePage(driver);
 
@@ -747,14 +905,17 @@ public class RegisterUserTest extends BaseTest {
 
         // Scroll down
         homePage.scrollToBottom();
-        Thread.sleep(2000);
 
         // Verify Subscription visible
-        Assert.assertTrue(homePage.isSubscriptionVisible());
+        new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(10))
+                .withMessage("Footer did not come into view")
+                .until(d -> homePage.isSubscriptionVisible() && Boolean.TRUE.equals(
+                        ((org.openqa.selenium.JavascriptExecutor) d).executeScript(
+                            "const footer = document.querySelector('#footer');" +
+                            "return window.scrollY > 5 && footer && footer.getBoundingClientRect().top < innerHeight;")));
 
         // Click arrow
         homePage.clickScrollUpArrow();
-        Thread.sleep(2000);
 
         // Verify page scrolled up
         Assert.assertTrue(homePage.isTopTextVisible());
