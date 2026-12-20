@@ -2,6 +2,8 @@
 
 This Java project uses Selenium WebDriver and TestNG to exercise 26 shopping and account workflows on [Automation Exercise](https://automationexercise.com/). Maven runs the suite and Surefire records the results.
 
+[View all 26 test cases and their results](TEST-CASES.md)
+
 ## Latest full run
 
 **26 of 26 tests passed** on 21 December 2026 using TestNG on macOS with Java 25 and Chrome 159. IntelliJ IDEA reported 7m 38s for the run. Allure recorded 7m 28s from the first test start to the last test finish.
