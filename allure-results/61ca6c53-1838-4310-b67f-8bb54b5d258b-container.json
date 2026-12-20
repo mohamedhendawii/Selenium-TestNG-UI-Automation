@@ -1,1 +1,0 @@
-{"uuid":"61ca6c53-1838-4310-b67f-8bb54b5d258b","name":"BaseTest.setup","children":["2335fe74-872b-4110-ab95-c6f4366afa4d"],"description":"","befores":[{"name":"setup","status":"passed","stage":"finished","description":"","steps":[],"attachments":[],"parameters":[],"start":1771636074902,"stop":1771636079667}],"afters":[],"start":1771636074902,"stop":1771636079667}
